@@ -1,0 +1,239 @@
+{
+  "name": "StockSense daily reorder emails",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "n1",
+      "name": "Every day 9 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "n2",
+      "name": "Run now (test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "base_url",
+              "name": "base_url",
+              "value": "http://localhost:8000",
+              "type": "string"
+            },
+            {
+              "id": "email",
+              "name": "email",
+              "value": "your-stocksense-login@example.com",
+              "type": "string"
+            },
+            {
+              "id": "password",
+              "name": "password",
+              "value": "your-password",
+              "type": "string"
+            },
+            {
+              "id": "admin_email",
+              "name": "admin_email",
+              "value": "admin@example.com",
+              "type": "string"
+            },
+            {
+              "id": "from_email",
+              "name": "from_email",
+              "value": "stocksense@example.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "n3",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        260,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.base_url }}/api/auth/login",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ email: $json.email, password: $json.password }) }}",
+        "options": {}
+      },
+      "id": "n4",
+      "name": "Login",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.base_url }}/api/automation/reorders",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "n5",
+      "name": "Get reorders",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Config').first().json;\nconst data = $input.first().json;\nconst esc = (s) => String(s ?? '').replace(/[&<>\"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' }[c]));\nconst tone = { 'Urgent': ['#FEE2E2', '#991B1B'], 'Reorder soon': ['#FEF3C7', '#92400E'] };\n\nconst groups = [...data.groups];\nif (data.no_owner && data.no_owner.length) {\n  groups.push({ owner_email: cfg.admin_email, items: data.no_owner, fallback: true });\n}\n\nconst out = [];\nfor (const g of groups) {\n  if (!g.owner_email || !g.items.length) continue;\n  const urgent = g.items.filter((i) => i.status === 'Urgent').length;\n  const rows = g.items.map((i) => {\n    const [bg, fg] = tone[i.status] || ['#E5E7EB', '#374151'];\n    return `<tr>\n      <td style=\"padding:8px;border-top:1px solid #E2E8F0\"><b>${esc(i.sku)}</b></td>\n      <td style=\"padding:8px;border-top:1px solid #E2E8F0\">${esc(i.product)}</td>\n      <td style=\"padding:8px;border-top:1px solid #E2E8F0;text-align:right\">${esc(i.current_stock)}</td>\n      <td style=\"padding:8px;border-top:1px solid #E2E8F0;text-align:right\">${esc(i.forecast_30d)}</td>\n      <td style=\"padding:8px;border-top:1px solid #E2E8F0;text-align:right\">${esc(i.days_left ?? '-')}</td>\n      <td style=\"padding:8px;border-top:1px solid #E2E8F0\"><span style=\"background:${bg};color:${fg};padding:2px 8px;border-radius:10px\">${esc(i.status)}</span></td>\n      <td style=\"padding:8px;border-top:1px solid #E2E8F0;text-align:right\"><b>${esc(i.order_qty)}</b></td>\n    </tr>`;\n  }).join('');\n\n  const note = g.fallback\n    ? '<p style=\"color:#92400E\">These products have no owner_email in the stock file, so they were sent to you.</p>' : '';\n  const html = `<div style=\"font-family:Arial,sans-serif;color:#1E293B;max-width:720px\">\n    <h2 style=\"margin:0 0 6px\">Reorder needed: ${g.items.length} product(s)</h2>\n    <p style=\"margin:0 0 14px;color:#64748B\">Forecast for the next 30 days. Sales data up to ${esc(data.data_until)}.</p>\n    ${note}\n    <table style=\"border-collapse:collapse;width:100%;font-size:14px\">\n      <tr style=\"color:#64748B;text-align:left\"><th style=\"padding:8px\">SKU</th><th style=\"padding:8px\">Product</th>\n        <th style=\"padding:8px;text-align:right\">Stock</th><th style=\"padding:8px;text-align:right\">Forecast 30d</th>\n        <th style=\"padding:8px;text-align:right\">Days left</th><th style=\"padding:8px\">Status</th>\n        <th style=\"padding:8px;text-align:right\">Order qty</th></tr>\n      ${rows}\n    </table>\n    <p style=\"color:#64748B;font-size:13px;margin-top:16px\">Sent automatically by StockSense.</p></div>`;\n\n  out.push({ json: {\n    to: g.owner_email,\n    subject: `${urgent ? 'URGENT: ' : ''}Reorder needed for ${g.items.length} product(s) - ${data.date}`,\n    html, count: g.items.length,\n  } });\n}\nreturn out;\n"
+      },
+      "id": "n6",
+      "name": "Build one email per person",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.from_email }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "n7",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1300,
+        100
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every day 9 AM": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now (test)": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Login",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Login": {
+      "main": [
+        [
+          {
+            "node": "Get reorders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get reorders": {
+      "main": [
+        [
+          {
+            "node": "Build one email per person",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build one email per person": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  },
+  "pinData": {}
+}

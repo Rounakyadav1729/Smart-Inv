@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pandas
+numpy
+statsmodels
+python-multipart
+openpyxl
+pyjwt
+bcrypt
