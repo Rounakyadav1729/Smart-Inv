@@ -21,7 +21,7 @@ MAX_BYTES, MAX_ROWS = 10 * 1024 * 1024, 500_000
 
 init()
 app = FastAPI(title="StockSense API")
-ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,https://smart-inv-ckwn.vercel.app/").split(",")
+ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,https://smart-inv-ckwn.vercel.app").split(",")
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["*"], allow_headers=["*"])
 
 # ---------- helpers ----------
