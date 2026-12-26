@@ -23,6 +23,7 @@ export default function Login({ onLogin }) {
         <div className="brand"><span className="logo" />StockSense</div>
         <h1>{mode === "login" ? "Welcome back" : "Create your account"}</h1>
         <p className="muted">Smart inventory and demand forecasting for your business.</p>
+        <p className="muted">For Demo Login Use Autofill Login </p>
         {mode === "register" && (<label>Name<input value={f.name} onChange={set("name")} autoComplete="name" /></label>)}
         <label>Email<input type="email" required value={f.email} onChange={set("email")} autoComplete="email" /></label>
         <label>Password<input type="password" required minLength={8} value={f.password} onChange={set("password")}
