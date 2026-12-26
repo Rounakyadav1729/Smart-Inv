@@ -4,7 +4,7 @@ import { Notice } from "../ui.jsx";
 
 export default function Login({ onLogin }) {
   const [mode, setMode] = useState("login");
-  const [f, setF] = useState({ name: "", email: "demo@gmail.com", password: "Rounak800" });
+  const [f, setF] = useState({ name: "", email: "demo@gmail.com", password: "12345678" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
